@@ -30,7 +30,10 @@ export const teams = [
     adminMembers: [], adminIds: [config.adminUserId].filter(Boolean), chatId: config.scheduleChatId, threadId: config.scheduleThreadId, reminderThreadId: null, enabled: true }),
   makeTeam({ id: 'team2', name: process.env.TEAM2_NAME || 'Clarity', members: secondMembers.map(m=>({...m,username:m.username.toLowerCase()})),
     adminMembers: secondMembers.filter(m => m.admin === true).map(m=>({...m,username:m.username.toLowerCase()})),
-    adminIds: [config.adminUserId, Number(process.env.TEAM2_ADMIN_USER_ID) || null].filter(Boolean), chatId: '-1004419192416', threadId: '2',
+    adminIds: [config.adminUserId, Number(process.env.TEAM2_ADMIN_USER_ID) || null].filter(Boolean),
+    // Read-only viewers: see the team's schedule, but can't answer and get no admin tab.
+    viewers: (process.env.TEAM2_VIEWERS || 'ax1om65').split(',').map(u => u.trim().replace(/^@/, '').toLowerCase()).filter(Boolean),
+    chatId: '-1004419192416', threadId: '2',
     // Topic 1 is the forum's General topic: Telegram rejects message_thread_id=1, so General = no thread id.
     reminderThreadId: null,
     days: [
@@ -115,7 +118,8 @@ export async function accessibleTeams(user) {
       };
       const member = find(team.members);
       const isAdmin = team.adminIds.includes(user.id) || !!find(team.adminMembers);
-      if (member || isAdmin) allowed.push({team, username: member?.username || '', isAdmin});
+      const isViewer = !member && !isAdmin && !!find((team.viewers || []).map(username => ({ username })));
+      if (member || isAdmin || isViewer) allowed.push({team, username: member?.username || '', isAdmin});
     }
     if (changed) await atomicJson(file, bindings);
     return allowed;
